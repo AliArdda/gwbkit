@@ -1,6 +1,8 @@
 import json
+import sqlite3
 import sys
 import zipfile
+from contextlib import closing
 from pathlib import Path
 
 import pytest
@@ -137,8 +139,13 @@ def test_exit_codes_and_json(tmp_path, capsys):
     good, bad, old, junk = (tmp_path / n for n in ("good.gwbk", "bad.gwbk", "old.gwbk", "junk.gwbk"))
     samples.write(samples.clean(), good)
     samples.write(samples.broken(), bad)
-    with zipfile.ZipFile(old, "w") as z:
-        z.writestr("db_backup_sqlite.idb", b"x")
+    with closing(sqlite3.connect(tmp_path / "old.idb")) as db:      # real, but without the tables 8.0 brought in
+        db.execute("create table SQLTAG (NAME text)")
+        db.commit()
+    damaged = tmp_path / "damaged.gwbk"
+    for path, data in ((old, (tmp_path / "old.idb").read_bytes()), (damaged, b"not a database at all" * 100)):
+        with zipfile.ZipFile(path, "w") as z:
+            z.writestr("db_backup_sqlite.idb", data)
     junk.write_bytes(b"\xff\x00nope")
     assert main(["check", str(good)]) == 0
     assert main(["check", str(bad)]) == 1
@@ -149,6 +156,8 @@ def test_exit_codes_and_json(tmp_path, capsys):
     assert {f["level"] for f in out["findings"]} == {"error"}
     assert main(["check", str(old)]) == 2
     assert "Ignition 8.0" in capsys.readouterr().err
+    assert main(["check", str(damaged)]) == 2
+    assert "can't read the config database" in capsys.readouterr().err
     assert main(["check", str(junk)]) == 2
     assert main(["check", str(tmp_path / "missing.gwbk")]) == 2
 
