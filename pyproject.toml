@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gwbkit"
+description = "Design Ignition Perspective screens by typing or from a picture, and check, simulate, compare and document gateways"
+readme = "README.md"
+requires-python = ">=3.9"
+license = "MIT"
+license-files = ["LICENSE"]
+dynamic = ["version"]
+keywords = ["ignition", "perspective", "scada", "hmi", "modbus", "l5x", "mcp", "udt"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.scripts]
+gwbkit = "gwbkit.cli:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "gwbkit.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+gwbkit = ["assets/*", "assets/demo/*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

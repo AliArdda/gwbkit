@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!-- An invented controller, written by hand for testing. It isn't from any real site. -->
+<RSLogix5000Content SchemaRevision="1.0" SoftwareRevision="35.00" TargetName="Bottling" TargetType="Controller" ContainsContext="false">
+<Controller Use="Target" Name="Bottling" ProcessorType="1756-L83E" MajorRev="35" MinorRev="11">
+<DataTypes>
+<DataType Name="Motor" Family="NoFamily" Class="User">
+<Description><![CDATA[Drive with speed and current]]></Description>
+<Members>
+<Member Name="ZZZZZZZZZZMotor0" DataType="SINT" Dimension="0" Radix="Decimal" Hidden="true" ExternalAccess="Read/Write"/>
+<Member Name="Running" DataType="BIT" Dimension="0" Radix="Decimal" Hidden="false" Target="ZZZZZZZZZZMotor0" BitNumber="0" ExternalAccess="Read Only"/>
+<Member Name="Faulted" DataType="BIT" Dimension="0" Radix="Decimal" Hidden="false" Target="ZZZZZZZZZZMotor0" BitNumber="1" ExternalAccess="Read Only"/>
+<Member Name="Speed" DataType="REAL" Dimension="0" Radix="Float" Hidden="false" ExternalAccess="Read Only">
+<Description><![CDATA[Output frequency [Hz]]]></Description>
+</Member>
+<Member Name="Current" DataType="REAL" Dimension="0" Radix="Float" Hidden="false" ExternalAccess="Read Only">
+<Description><![CDATA[Average of the phases [A]]]></Description>
+</Member>
+<Member Name="Internal" DataType="DINT" Dimension="0" Radix="Decimal" Hidden="false" ExternalAccess="None"/>
+</Members>
+</DataType>
+<DataType Name="Filler" Family="NoFamily" Class="User">
+<Members>
+<Member Name="Rate" DataType="DINT" Dimension="0" Radix="Decimal" Hidden="false" ExternalAccess="Read Only">
+<Description><![CDATA[Bottles per minute [bpm]]]></Description>
+</Member>
+<Member Name="MainDrive" DataType="Motor" Dimension="0" Radix="NullType" Hidden="false" ExternalAccess="Read/Write"/>
+<Member Name="HeadPressure" DataType="REAL" Dimension="4" Radix="Float" Hidden="false" ExternalAccess="Read Only"/>
+<Member Name="RinseTimer" DataType="TIMER" Dimension="0" Radix="NullType" Hidden="false" ExternalAccess="Read/Write"/>
+</Members>
+</DataType>
+</DataTypes>
+<Tags>
+<Tag Name="Filler1" TagType="Base" DataType="Filler" Constant="false" ExternalAccess="Read/Write"/>
+<Tag Name="Filler2" TagType="Base" DataType="Filler" Constant="false" ExternalAccess="Read/Write"/>
+<Tag Name="ShiftName" TagType="Base" DataType="STRING" Constant="false" ExternalAccess="Read/Write"/>
+<Tag Name="FillerAlias" TagType="Alias" AliasFor="Filler1" ExternalAccess="Read/Write"/>
+</Tags>
+<Programs>
+<Program Name="Packing" TestEdits="false" MainRoutineName="Main" Disabled="false">
+<Tags>
+<Tag Name="CasePacker" TagType="Base" DataType="Motor" Constant="false" ExternalAccess="Read/Write"/>
+<Tag Name="CaseCount" TagType="Base" DataType="DINT" Radix="Decimal" Constant="false" ExternalAccess="Read/Write"/>
+</Tags>
+</Program>
+</Programs>
+</Controller>
+</RSLogix5000Content>

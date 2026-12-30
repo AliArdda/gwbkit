@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HMI preview</title>
+<style>
+/*CSS*/
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; font-family: "Noto Sans", "Segoe UI", system-ui, sans-serif; background: var(--gk-bg); color: var(--gk-ink); }
+#bar { height: 34px; display: flex; align-items: center; gap: 12px; padding: 0 14px; font-size: 12px; background: var(--gk-inset); border-bottom: 1px solid var(--gk-line); color: var(--gk-mute); }
+#bar button { font: inherit; color: var(--gk-ink); background: var(--gk-panel); border: 1px solid var(--gk-line); border-radius: 3px; padding: 3px 10px; cursor: pointer; }
+#bar .menu { display: none; }
+#head { height: 60px; } #head > * { height: 100%; }
+#app { height: calc(100% - 94px); display: flex; }
+#nav { width: 210px; flex: none; }
+#page { flex: 1; min-width: 0; }
+#nav > *, #page > * { height: 100%; }
+.lbl { display: flex; align-items: center; min-width: 0; }
+.lbl > span { overflow: hidden; text-overflow: ellipsis; }
+#pop { position: fixed; right: 28px; top: 108px; width: 420px; max-width: calc(100vw - 24px); max-height: calc(100vh - 124px); display: none; flex-direction: column; border: 1px solid var(--gk-line); border-radius: 4px; box-shadow: 0 10px 34px #0006; background: var(--gk-panel); }
+#pop header { display: flex; padding: 7px 8px 7px 14px; font-size: 13px; border-bottom: 1px solid var(--gk-line); }
+#pop header span { flex: 1; align-self: center; }
+#pop header button { font: inherit; font-size: 16px; line-height: 1; border: 0; background: none; color: inherit; cursor: pointer; padding: 4px 8px; }
+#popbody { overflow: auto; }
+.bare #bar, .bare #nav { display: none !important; } .bare #app { height: calc(100% - 60px); }
+.native { flex: 1; min-height: 120px; border: 1px solid var(--gk-line); border-radius: 4px; background: var(--gk-panel); flex-direction: column; gap: 6px; color: var(--gk-mute); font-size: 13px; padding: 10px 12px; overflow: hidden; }
+.native table { width: 100%; border-collapse: collapse; margin-bottom: auto; } .native th, .native td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--gk-line); color: var(--gk-ink); } .native td:first-child { color: var(--gk-ink); width: 60px; } .native tbody { vertical-align: top; }
+@media (max-width: 760px) {
+  #nav { position: fixed; inset: 94px auto 0 0; z-index: 2; display: none; }
+  #nav.open { display: block; } #bar .menu { display: block; }
+  #bar .long { display: none; } #pop { right: 12px; }
+}
+</style>
+</head>
+<body>
+<div id="bar"><button class="menu">Pages</button><b id="proj"></b><span>Preview with made up values<span class="long">. Drawn from the generated views, so spacing can differ slightly in Perspective</span></span></div>
+<div id="head"></div>
+<div id="app"><div id="nav"></div><div id="page"></div></div>
+<div id="pop" role="dialog" aria-labelledby="poptitle"><header><span id="poptitle"></span><button aria-label="Close">&times;</button></header><div id="popbody"></div></div>
+<script>
+"use strict";
+const DATA = /*DATA*/null;
+
+/* Made up tag values: each tag wanders inside its normal range, and a few are pushed into alarm. */
+const hash = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h ^= h >>> 15; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
+const value = (path, t) => {
+  const m = DATA.tags[path]; if (!m) return null;
+  const r = hash(path), r2 = hash(path + "~"), upset = hash("u" + path) < 0.035;
+  if (m.k === "text") return "Auto";
+  if (m.k === "bool") return m.aw === null ? r > 0.3 : (hash("u" + path) < 0.03 ? m.aw : !m.aw);
+  let lo = m.lo ?? 0, hi = m.hi ?? (m.int ? 50000 : 100);
+  const a = m.ll ?? lo + (hi - lo) * 0.1, b = m.hl ?? hi - (hi - lo) * 0.1;
+  let v = a + (b - a) * (0.3 + r * 0.4) + (b - a) * 0.08 * Math.sin(t / (3 + r2 * 9) + r * 6);
+  if (upset && m.hl !== null) v = Math.min(hi, m.hl + (hi - m.hl) * 0.4 + (hi - m.hl) * 0.1 * Math.sin(t / 5));
+  return m.int ? Math.round(v) : v;
+};
+const inAlarm = (p, t) => { const m = DATA.tags[p], v = value(p, t); return m.k === "bool" ? m.aw !== null && v === m.aw : m.k === "number" && ((m.hl !== null && v > m.hl) || (m.ll !== null && v < m.ll)); };
+/* What the gwbkit script answers on a gateway. */
+let seen = { t: -1, below: {}, top: {} };
+const look = () => {
+  const t = Math.floor(performance.now() / 1000); if (t === seen.t) return seen;
+  const below = {}, on = Object.keys(DATA.tags).filter(p => DATA.tags[p].pri && inAlarm(p, t)), n = [0, 0, 0, 0, 0];
+  for (const p of on) { const level = DATA.tags[p].pri, unacked = hash("ack" + p) < 0.5 ? 1 : 0; n[level]++;
+    for (let q = p; ; q = q.slice(0, q.lastIndexOf("/"))) { const h = below[q] ??= { count: 0, priority: 0, unacked: 0 }; h.count++; h.unacked += unacked; h.priority = Math.max(h.priority, level); if (!q.includes("/")) break; } }
+  const first = on.sort((a, b) => DATA.tags[b].pri - DATA.tags[a].pri)[0], m = DATA.tags[first];
+  return seen = { t, below, top: { count: on.length, critical: n[4], high: n[3], medium: n[2], low: n[1], priority: m ? m.pri : 0, unacked: 0, time: "14:02:37",
+    what: m ? first.split("]")[1].split("/").slice(-3).join(" / ") + ": " + (m.k === "bool" ? first.split("/").at(-1) : value(first, t) > m.hl ? "High" : "Low") : "" } };
+};
+const SCRIPT = { status: paths => (paths || "").split("|").map(p => look().below[p]).filter(Boolean).reduce((a, h) => ({ count: a.count + h.count, unacked: a.unacked + h.unacked, priority: Math.max(a.priority, h.priority) }), { count: 0, priority: 0, unacked: 0 }),
+  priority: p => SCRIPT.status(p).priority, banner: () => look().top };
+const readTag = (path, t) => {
+  if (path.startsWith("[System]Gateway/Devices/")) return hash(path) < 0.12 ? "Disconnected" : "Connected";
+  return value(path, t);
+};
+
+/* The part of the Ignition expression language the generated views use. */
+const TOKEN = /\s*(?:(\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)|'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"|\{([^}]+)\}|([A-Za-z_]\w*)|(\|\||&&|!=|>=|<=|[-+*/%(),=<>!]))/y;
+const cache = {};
+const parse = src => {
+  if (cache[src]) return cache[src];
+  const toks = []; TOKEN.lastIndex = 0;
+  while (src.slice(TOKEN.lastIndex).trim()) { const m = TOKEN.exec(src); if (!m) throw Error("Can't read expression: " + src);
+    toks.push(m[1] !== undefined ? ["n", +m[1]] : m[2] !== undefined ? ["s", m[2].replace(/\\(.)/g, "$1")] : m[3] !== undefined ? ["s", m[3].replace(/\\(.)/g, "$1")] : m[4] ? ["r", m[4]] : m[5] ? ["w", m[5]] : ["o", m[6]]); }
+  let i = 0; const is = o => toks[i]?.[0] === "o" && toks[i][1] === o, eat = o => { if (!is(o)) throw Error("Expected " + o + " in " + src); i++; };
+  const LEVELS = [["||"], ["&&"], ["=", "!="], [">", "<", ">=", "<="], ["+", "-"], ["*", "/", "%"]];
+  const level = n => { if (n === LEVELS.length) return unary(); let l = level(n + 1);
+    while (toks[i]?.[0] === "o" && LEVELS[n].includes(toks[i][1])) { const o = toks[i++][1], a = l, b = level(n + 1); l = c => OPS[o](a(c), b(c)); } return l; };
+  const unary = () => { if (is("!")) { i++; const a = unary(); return c => !a(c); } if (is("-")) { i++; const a = unary(); return c => -a(c); }
+    if (is("(")) { i++; const a = level(0); eat(")"); return a; }
+    const [k, v] = toks[i++] ?? []; if (k === "n" || k === "s") return () => v; if (k === "r") return c => c.ref(v);
+    if (k === "w" && (v === "true" || v === "false" || v === "null")) return () => v === "null" ? null : v === "true";
+    if (k === "w" && FN[v]) { eat("("); const args = []; while (!is(")")) { args.push(level(0)); if (is(",")) i++; } eat(")"); return c => FN[v](args, c); }
+    throw Error("Can't read expression: " + src); };
+  const out = level(0); if (i < toks.length) throw Error("Extra text in expression: " + src);
+  return cache[src] = out;
+};
+const OPS = { "||": (a, b) => a || b, "&&": (a, b) => a && b, "=": (a, b) => a === b, "!=": (a, b) => a !== b, ">": (a, b) => a > b, "<": (a, b) => a < b, ">=": (a, b) => a >= b, "<=": (a, b) => a <= b, "+": (a, b) => a + b, "-": (a, b) => a - b, "*": (a, b) => a * b, "/": (a, b) => a / b, "%": (a, b) => a % b };
+const format = (v, p) => { if (v === null || v === undefined) return ""; const d = (p.split(".")[1] || "").replace(/[^0#]/g, ""); const min = (d.match(/0/g) || []).length;
+  return Number(v).toLocaleString("en-US", { minimumFractionDigits: min, maximumFractionDigits: d.length, useGrouping: p.includes(",") }) + (p.endsWith("%") ? "%" : ""); };
+const dateText = (d, p) => { const o = { HH: d.getHours(), mm: d.getMinutes(), ss: d.getSeconds() }; return p.replace(/HH|mm|ss|MMM|yyyy|\bd\b/g, k => k === "MMM" ? d.toLocaleString("en-US", { month: "short" }) : k === "yyyy" ? d.getFullYear() : k === "d" ? d.getDate() : String(o[k]).padStart(2, "0")); };
+const FN = { if: (a, c) => a[0](c) ? a[1](c) : a[2](c), isNull: (a, c) => a[0](c) == null, coalesce: (a, c) => a.map(x => x(c)).find(x => x != null) ?? null,
+  runScript: (a, c) => SCRIPT[a[0](c).split(".")[1]](...a.slice(2).map(x => x(c))), tag: (a, c) => readTag(a[0](c), now), isGood: (a, c) => a[0](c) != null,
+  now: () => new Date(), dateFormat: (a, c) => dateText(a[0](c), a[1](c)), len: (a, c) => String(a[0](c) ?? "").length, indexOf: (a, c) => String(a[0](c)).indexOf(a[1](c)), substring: (a, c) => String(a[0](c)).slice(a[1](c)), left: (a, c) => String(a[0](c) ?? "").slice(0, a[1](c)), toStr: (a, c) => String(a[0](c)), numberFormat: (a, c) => format(a[0](c), a[1](c)), max: (a, c) => Math.max(...a.map(x => x(c))), min: (a, c) => Math.min(...a.map(x => x(c))) };
+
+const QUERY = new URLSearchParams(location.search), EDIT = QUERY.has("edit");
+if (QUERY.has("bare")) document.documentElement.classList.add("bare");
+
+/* Draw a view. Bindings are kept in a list and run again every second. */
+let now = 0, live = [];
+const go = url => { if (DATA.pages[url]) location.hash = url; };
+const popup = (path, params) => { closePopup(); const p = document.getElementById("pop"); document.getElementById("poptitle").textContent = params.name;
+  document.getElementById("popbody").replaceChildren(draw(path, params, "popup")); p.style.display = "flex"; p.querySelector("button").focus(); tick(); };
+const closePopup = () => { document.getElementById("pop").style.display = "none"; live = live.filter(l => l.zone !== "popup"); };
+const setPath = (o, path, v) => { const k = path.replace(/\[(\d+)\]/g, ".$1").split("."); let n = o; for (const p of k.slice(0, -1)) n = n[p] ??= {}; if (JSON.stringify(n[k.at(-1)]) === JSON.stringify(v)) return false; n[k.at(-1)] = v; return true; };
+
+function draw(path, params, zone) {
+  const def = DATA.views[path]; if (!def) { const d = document.createElement("div"); d.textContent = "Missing view " + path; return d; }
+  const scope = { params: { ...def.params, ...params }, custom: { ...def.custom } };
+  scope.ref = r => { if (r === "page.props.path") return location.hash.slice(1) || "/"; if (r === "page.props.title") return (DATA.pages[location.hash.slice(1) || "/"] || {}).title; if (r.startsWith("session.")) return null; if (r.startsWith("[")) return readTag(r, Date.now() / 1000); const [, kind, key, , part] = r.match(/^view\.(params|custom)\.(\w+)(\.(\w+))?$/) || []; if (!kind) throw Error("Unknown reference " + r); return part ? scope[kind][key]?.[part] : scope[kind][key]; };
+  const run = b => { const c = b.config; if (b.type === "expr") return parse(c.expression)(scope); if (b.type === "property") return scope.ref(c.path);
+    if (b.type === "tag" && c.mode === "direct") return readTag(c.tagPath, now);
+    if (b.type === "tag") return readTag(c.tagPath.replace(/\{(\w+)\}/g, (_, k) => scope.ref(c.references[k].slice(1, -1))), now); throw Error("Unknown binding " + b.type); };
+  for (const [k, v] of Object.entries(def.propConfig || {})) if (v.binding) { const f = () => setPath(scope, k, run(v.binding)); f(); live.push({ zone, f }); }
+  const root = node(structuredClone(def.root), scope, run, null, zone);
+  root.dataset.view = path; return root;
+}
+
+function node(n, scope, run, parent, zone) {
+  const el = document.createElement("div"), p = n.props, pos = n.position ??= {};
+  const kind = n.type.replace(/^ia\.(container|display|chart|shapes|input)\./, "");
+  el.dataset.name = n.meta.name;
+  if (n.meta.tooltip?.enabled) el.title = n.meta.tooltip.text;
+  const paint = () => {
+    el.className = (kind === "label" ? "lbl " : "") + (p.style?.classes || "").split(" ").filter(Boolean).map(c => "psc-" + c).join(" ");
+    const s = el.style;
+    s.display = pos.display === false ? "none" : "flex";
+    if (kind === "flex" || kind === "flex-repeater") { s.flexDirection = p.direction || "row"; s.flexWrap = p.wrap || "nowrap"; s.alignItems = p.alignItems || (kind === "flex" ? "stretch" : "flex-start"); s.justifyContent = p.justify || "flex-start"; }
+    if (kind === "coord") s.position = "relative";
+    if (p.style?.minWidth) { s.minWidth = p.style.minWidth; s.minHeight = p.style.minHeight; }
+    if (kind === "view") s.flexDirection = "column";
+    if (parent === "fixed") { s.position = "absolute"; for (const [a, b] of [["left", "x"], ["top", "y"], ["width", "width"], ["height", "height"]]) s[a] = pos[b] + "px"; }
+    else if (parent === "coord") { s.position = "absolute"; s.left = pos.x * 100 + "%"; s.top = pos.y * 100 + "%"; s.width = pos.width * 100 + "%"; s.height = pos.height * 100 + "%"; }
+    else if (parent) { s.flex = `${pos.grow ?? 0} ${pos.shrink ?? 1} ${pos.basis ?? "auto"}`; if (kind !== "label" && !p.style?.minWidth) s.minWidth = "0"; }
+    if (kind === "svg") paintSvg(el, p);
+    if (kind === "label") { if (!el.firstChild) el.append(document.createElement("span")); el.firstChild.textContent = p.text ?? ""; }
+  };
+  for (const [k, c] of Object.entries(n.propConfig || {})) if (c.binding.type !== "tag-history") { const f = () => { if (setPath(n, k, run(c.binding))) paint(); }; setPath(n, k, run(c.binding)); live.push({ zone, f }); }
+  paint();
+  if (kind === "view") { let shown = null; const f = () => { const key = p.path + JSON.stringify(p.params); if (key === shown) return; shown = key; el.replaceChildren(); if (p.path) { const v = draw(p.path, p.params, zone); v.style.flex = "1"; el.append(v); } }; f(); if (n.propConfig?.["props.path"]) live.push({ zone, f }); }
+  else if (kind === "flex-repeater") for (const i of p.instances) { const v = draw(p.path, i, zone), d = DATA.views[p.path].props.defaultSize; if (p.useDefaultViewWidth) v.style.width = d.width + "px"; v.style.minHeight = d.height + "px"; v.style.maxWidth = "100%"; el.append(v); }
+  else if (kind === "alarmstatustable") { el.classList.add("native"); const f = () => { el.innerHTML = '<table><thead><tr><th>Priority</th><th>Tag</th><th>Value</th></tr></thead><tbody></tbody></table><small>Sample of the Alarm Status Table</small>';
+      const only = p.filters?.active?.conditions?.source?.slice(6, -1), list = Object.keys(DATA.tags).filter(t => inAlarm(t, now) && (!only || t.replace(/^\[[^\]]*\]/, "").startsWith(only))).sort((a, b) => DATA.tags[b].pri - DATA.tags[a].pri).slice(0, 8); const body = el.querySelector("tbody");
+      for (const t of list) { const r = body.insertRow(); const v = value(t, now); r.insertCell().innerHTML = `<div class="psc-Gwbkit/Icon psc-Gwbkit/P${DATA.tags[t].pri}">${5 - DATA.tags[t].pri}</div>`; r.insertCell().textContent = t.replace(/^\[[^\]]*\]/, ""); r.insertCell().textContent = typeof v === "number" ? v.toFixed(1) : String(v); } }; f(); live.push({ zone, f }); }
+  else if (kind === "timeseries") { el.classList.add("native"); const pens = n.propConfig["props.series[0].data"].binding.config.tags.map(t => ({ name: t.alias, data: { source: t.path } })); const f = () => drawChart(el, pens, "Sample"); f(); live.push({ zone, f }); }
+  else if (kind === "powerchart") { el.classList.add("native"); const f = () => { if (p.pens.every(x => x.data.source)) drawChart(el, p.pens); }; f(); live.push({ zone, f }); }
+  else if (kind === "numeric-entry-field") { const i = document.createElement("input"); i.type = "number"; i.style.cssText = "width:100%;font:inherit;padding:8px"; i.setAttribute("aria-label", "New value"); el.append(i); }
+  else for (const c of n.children || []) el.append(node(c, scope, run, kind === "coord" && p.mode === "fixed" ? "fixed" : kind, zone));
+  const code = n.events?.dom?.onClick?.config.script;
+  if (code) { el.tabIndex = 0; el.setAttribute("role", "button");
+    const there = code.includes("navigate(self.view.params.url)"), nav = code.match(/navigate\('((?:[^'\\]|\\.)+)'\)/), tab = code.match(/self\.view\.custom\.tab = '(\w+)'/), pop = code.match(/openPopup\('[^']+', ('[^']+'|self\.view\.params\.\w+)/);
+    const act = () => EDIT ? 0 : tab ? (scope.custom.tab = tab[1], tick()) : there ? go(literal("self.view.params.url", scope)) : nav ? go(literal("'" + nav[1] + "'")) : pop ? popup(literal(pop[1], scope), paramsOf(code, scope)) : code.includes("closePopup") && !code.includes("writeBlocking") && closePopup();
+    el.onclick = e => { e.stopPropagation(); act(); }; el.onkeydown = e => { if (e.target === el && e.key === "Enter") act(); }; }
+  return el;
+}
+function drawChart(el, pens, what = "Sample of the Power Chart") {
+  const W = 800, H = 200, lines = pens.map((pen, k) => { const pts = Array.from({ length: 81 }, (_, i) => value(pen.data.source, now - (80 - i) * 2) ?? 0), m = DATA.tags[pen.data.source] || {};
+    const lo = m.lo ?? Math.min(...pts) - 1, hi = m.hi ?? Math.max(...pts) + 1, y = v => H - 8 - (H - 16) * (v - lo) / (hi - lo);
+    return `<path d="M${pts.map((v, i) => i * W / 80 + " " + y(+v).toFixed(1)).join(" L")}" fill="none" stroke="var(--gk-link)" stroke-width="2" stroke-dasharray="${["", "8 4", "2 3", "12 3 2 3"][k % 4]}" vector-effect="non-scaling-stroke"/>`; });
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="flex:1;width:100%;min-height:0"><path d="M0 50H${W}M0 100H${W}M0 150H${W}" stroke="var(--gk-line)" vector-effect="non-scaling-stroke"/>${lines.join("")}</svg><small></small>`;
+  el.lastChild.textContent = what + ": " + pens.map(x => x.name).join(", ");
+}
+const NS = "http://www.w3.org/2000/svg";
+function paintSvg(el, p) {
+  let svg = el.firstChild;
+  if (!svg) { svg = el.appendChild(document.createElementNS(NS, "svg")); svg.style.cssText = "width:100%;height:100%;display:block;overflow:visible"; for (const e of p.elements) svg.append(document.createElementNS(NS, e.type)); }
+  svg.setAttribute("viewBox", p.viewBox); if (p.preserveAspectRatio) svg.setAttribute("preserveAspectRatio", p.preserveAspectRatio);
+  p.elements.forEach((e, i) => { const t = svg.children[i]; for (const [k, v] of Object.entries(e)) if (!["type", "name", "fill", "stroke"].includes(k)) t.setAttribute(k, v);
+    t.setAttribute("fill", e.fill?.paint ?? "none"); if (e.stroke) { t.setAttribute("stroke", e.stroke.paint); t.setAttribute("stroke-width", e.stroke.width); } });
+}
+/* Python literals as the generator writes them. */
+const literal = (t, scope) => t.startsWith("self.view.params.") ? scope.params[t.slice(17)] : t[0] === "'" ? t.slice(1, -1).replace(/\\(.)/g, "$1") : t === "True" ? true : t === "False" ? false : +t;
+const paramsOf = (code, scope) => { const out = {}, m = code.match(/params=\{(.*?)\}, title=/s); if (m) for (const x of m[1].matchAll(/'(\w+)': (self\.view\.params\.\w+|'(?:[^'\\]|\\.)*'|[\w.+-]+)/g)) out[x[1]] = literal(x[2], scope); return out; };
+const tick = () => { now = performance.now() / 1000; for (const l of [...live]) l.f(); };
+/* Edit mode, used by the studio: drag equipment, and tell the page around this one what happened. */
+function editing() {
+  if (!EDIT) return;
+  const drawing = document.querySelector('[data-name="Drawing"]'); if (!drawing) return;
+  const zoom = Math.max(0.35, Math.min(1, (document.getElementById("page").clientWidth - 64) / parseFloat(drawing.style.minWidth))); drawing.style.zoom = zoom;
+  for (const el of drawing.children) { const id = idOf(el); if (!id) continue;
+    el.style.cursor = "grab"; el.style.touchAction = "none"; el.querySelectorAll("*").forEach(c => c.style.pointerEvents = "none");
+    el.onpointerdown = e => { e.preventDefault(); e.stopPropagation(); el.setPointerCapture(e.pointerId); select(id); parent.postMessage({ gwbkit: "select", id }, location.origin);
+      const x = e.clientX, y = e.clientY, l = parseFloat(el.style.left), t = parseFloat(el.style.top); let dx = 0, dy = 0;
+      el.onpointermove = m => { dx = Math.round((m.clientX - x) / zoom / 10) * 10; dy = Math.round((m.clientY - y) / zoom / 10) * 10; el.style.left = l + dx + "px"; el.style.top = t + dy + "px"; };
+      el.onpointerup = el.onpointercancel = () => { el.onpointermove = el.onpointerup = el.onpointercancel = null; if (dx || dy) parent.postMessage({ gwbkit: "move", id, dx, dy }, location.origin); }; }; }
+  drawing.onpointerdown = () => { select(null); parent.postMessage({ gwbkit: "select", id: null }, location.origin); };
+}
+const idOf = el => (DATA.ids[(DATA.pages[location.hash.slice(1)] || DATA.pages["/"]).viewPath] || {})[el.dataset.name];
+const select = id => document.querySelectorAll('[data-name="Drawing"] > *').forEach(e => { e.style.outline = id && idOf(e) === id ? "2px solid var(--gk-link)" : ""; e.style.outlineOffset = "3px"; });
+addEventListener("message", e => { if (e.origin === location.origin && e.source === parent && e.data?.gwbkit === "select") select(e.data.id); });
+const show = () => { closePopup(); const url = location.hash.slice(1) || "/"; live = live.filter(l => l.zone !== "page");
+  document.getElementById("nav").classList.remove("open");
+  document.getElementById("page").replaceChildren(draw((DATA.pages[url] || DATA.pages["/"]).viewPath, {}, "page")); tick(); editing(); };
+document.title = DATA.name + " preview"; document.getElementById("proj").textContent = DATA.name;
+document.getElementById("nav").append(draw("Gwbkit/Menu", {}, "nav"));
+document.getElementById("head").append(draw("Gwbkit/Header", {}, "nav"));
+document.querySelector("#pop button").onclick = closePopup;
+document.querySelector("#bar .menu").onclick = () => document.getElementById("nav").classList.toggle("open");
+addEventListener("keydown", e => { if (e.key === "Escape") closePopup(); });
+addEventListener("hashchange", show); if (EDIT) addEventListener("resize", editing); show(); setInterval(tick, 1000);
+</script>
+</body>
+</html>

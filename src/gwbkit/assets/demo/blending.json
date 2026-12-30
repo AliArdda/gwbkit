@@ -1,0 +1,64 @@
+{
+  "title": "Blending",
+  "items": [
+    {
+      "id": "sugar",
+      "kind": "tank",
+      "tag": "[default]Juice Plant/Blending/Sugar Tank"
+    },
+    {
+      "id": "water",
+      "kind": "tank",
+      "tag": "[default]Juice Plant/Blending/Water Tank"
+    },
+    {
+      "id": "p",
+      "kind": "pump",
+      "tag": "[default]Juice Plant/Blending/Transfer Pump"
+    },
+    {
+      "id": "a",
+      "kind": "mixer",
+      "tag": "[default]Juice Plant/Blending/Blend Tank A",
+      "state": "[default]Juice Plant/Blending/Agitator A/Running"
+    },
+    {
+      "id": "b",
+      "kind": "mixer",
+      "tag": "[default]Juice Plant/Blending/Blend Tank B",
+      "state": "[default]Juice Plant/Blending/Agitator B/Running"
+    },
+    {
+      "id": "out",
+      "kind": "arrow",
+      "label": "To pasteurizing",
+      "goto": "Pasteurizing"
+    }
+  ],
+  "pipes": [
+    {
+      "from": "sugar",
+      "to": "p"
+    },
+    {
+      "from": "water",
+      "to": "p"
+    },
+    {
+      "from": "p",
+      "to": "a"
+    },
+    {
+      "from": "p",
+      "to": "b"
+    },
+    {
+      "from": "a",
+      "to": "out"
+    },
+    {
+      "from": "b",
+      "to": "out"
+    }
+  ]
+}

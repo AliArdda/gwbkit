@@ -1,0 +1,7 @@
+:root {
+  --gk-bg: #24282b; --gk-panel: #2e3336; --gk-inset: #1b1e20; --gk-line: #454c51; --gk-edge: #939ca2;
+  --gk-ink: #e4e7e9; --gk-mute: #a9b2b7; --gk-value: #a8cdf0; --gk-on: #e9ecee; --gk-off: #565f65; --gk-normal: #4a5b68; --gk-mark: #f2f5f7;
+  --gk-bar: #1d2123; --gk-button: #3a4145; --gk-link: #a8cdf0; --gk-here: #c9d0d4; --gk-here-ink: #15191b;
+  --gk-level: #5d7e96; --gk-pipe: #626b71; --gk-flow: #c3cacf;
+  --gk-p4: #ec3a3f; --gk-p4-ink: #ffffff; --gk-p3: #f58f2f; --gk-p3-ink: #1d1206; --gk-p2: #f7d92e; --gk-p2-ink: #221d00; --gk-p1: #ac83c9; --gk-p1-ink: #190d22;
+}

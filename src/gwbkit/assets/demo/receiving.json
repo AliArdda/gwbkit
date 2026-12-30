@@ -1,0 +1,125 @@
+{
+  "title": "Receiving",
+  "items": [
+    {
+      "id": "t1",
+      "kind": "tank",
+      "tag": "[default]Juice Plant/Receiving/Raw Tank 1",
+      "state": false,
+      "values": [
+        "Level",
+        "Temperature"
+      ],
+      "cell": [
+        0,
+        0.2
+      ]
+    },
+    {
+      "id": "t2",
+      "kind": "tank",
+      "tag": "[default]Juice Plant/Receiving/Raw Tank 2",
+      "state": false,
+      "values": [
+        "Level",
+        "Temperature"
+      ],
+      "cell": [
+        0,
+        1.6
+      ]
+    },
+    {
+      "id": "p1",
+      "kind": "pump",
+      "tag": "[default]Juice Plant/Receiving/Unload Pump 1",
+      "values": [
+        "Speed",
+        "Current"
+      ],
+      "cell": [
+        1,
+        1
+      ]
+    },
+    {
+      "id": "xv12",
+      "kind": "valve",
+      "label": "XV-12",
+      "state": false,
+      "cell": [
+        2,
+        1
+      ]
+    },
+    {
+      "id": "str",
+      "kind": "filter",
+      "label": "Strainer",
+      "state": false,
+      "cell": [
+        3,
+        1
+      ],
+      "size": [
+        120,
+        120
+      ]
+    },
+    {
+      "id": "t3",
+      "kind": "tank",
+      "tag": "[default]Juice Plant/Receiving/Raw Tank 3",
+      "state": false,
+      "values": [
+        "Temperature"
+      ],
+      "cell": [
+        4,
+        1
+      ]
+    },
+    {
+      "id": "lt",
+      "kind": "instrument",
+      "label": "LT",
+      "tag": "[default]Juice Plant/Receiving/Raw Tank 3/Level",
+      "cell": [
+        5,
+        1
+      ]
+    }
+  ],
+  "pipes": [
+    {
+      "from": "t1.right",
+      "to": "p1.left",
+      "flow": "p1"
+    },
+    {
+      "from": "t2.right",
+      "to": "p1.left",
+      "flow": "p1"
+    },
+    {
+      "from": "p1",
+      "to": "xv12",
+      "flow": "p1"
+    },
+    {
+      "from": "xv12",
+      "to": "str",
+      "flow": "p1"
+    },
+    {
+      "from": "str",
+      "to": "t3",
+      "flow": "p1"
+    },
+    {
+      "from": "lt.left",
+      "to": "t3.right",
+      "style": "signal"
+    }
+  ]
+}

@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gwbkit studio</title>
+<style>
+:root { --bg: #e6e8ea; --panel: #f5f6f7; --field: #fff; --line: #c9ced2; --ink: #1d2428; --mute: #59646b; --act: #24536f; --act-ink: #fff; --bad: #a8231b; --hover: #dfe3e6; }
+@media (prefers-color-scheme: dark) { :root { --bg: #171b1d; --panel: #22272a; --field: #1a1e20; --line: #3a4247; --ink: #e2e6e8; --mute: #9ba6ac; --act: #9cc3de; --act-ink: #10202b; --bad: #ff8378; --hover: #2d3337; } }
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { display: grid; grid-template: 48px minmax(0, 1fr) / 340px minmax(0, 1fr) 280px; background: var(--bg); color: var(--ink); font: 14px/1.45 "Segoe UI", system-ui, sans-serif; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 6px 12px; cursor: pointer; }
+button:hover:not(:disabled) { background: var(--hover); } button:disabled { opacity: .5; cursor: default; }
+button.main { background: var(--act); border-color: var(--act); color: var(--act-ink); font-weight: 600; } button.main:hover:not(:disabled) { background: var(--act); filter: brightness(1.1); }
+:focus-visible { outline: 2px solid var(--act); outline-offset: 1px; }
+input, select, textarea { width: 100%; background: var(--field); border: 1px solid var(--line); border-radius: 4px; padding: 7px 9px; }
+header { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; padding: 0 12px; background: var(--panel); border-bottom: 1px solid var(--line); }
+header b { font-size: 15px; margin-right: 8px; white-space: nowrap; } header select { width: auto; max-width: 260px; } .gap { flex: 1; }
+aside { background: var(--panel); min-height: 0; display: flex; flex-direction: column; }
+#chat { border-right: 1px solid var(--line); } #side { border-left: 1px solid var(--line); overflow: auto; padding: 12px; gap: 10px; }
+#log { flex: 1; overflow: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.msg { white-space: pre-wrap; overflow-wrap: anywhere; } .me { background: var(--hover); border-radius: 6px; padding: 8px 11px; align-self: flex-end; max-width: 92%; }
+.steps { color: var(--mute); font-size: 13px; } .steps div:last-child.now::after { content: " \2026"; } .bad { color: var(--bad); }
+.tips button { display: block; width: 100%; text-align: left; margin-top: 8px; }
+#ask { border-top: 1px solid var(--line); padding: 10px 12px 12px; } #ask textarea { resize: none; height: 84px; display: block; }
+#ask .row { display: flex; gap: 8px; margin-top: 8px; align-items: center; } #ask.drop { outline: 2px dashed var(--act); outline-offset: -6px; }
+#shots { display: flex; gap: 6px; flex-wrap: wrap; } #shots:not(:empty) { margin-bottom: 8px; } #shots button { padding: 2px 8px; font-size: 12px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+main { position: relative; min-width: 0; } iframe { width: 100%; height: 100%; border: 0; display: block; }
+#empty { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; color: var(--mute); padding: 30px; background: var(--bg); }
+#toast { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 9px 15px; border-radius: 5px; max-width: 80%; }
+[hidden] { display: none !important; }
+body.quiet { grid-template-columns: minmax(0, 1fr) 280px; } body.quiet #chat { display: none; }
+#start { width: min(420px, 92vw); } #start label { margin-top: 10px; }
+h2 { font-size: 13px; margin: 6px 0 0; } label { display: block; font-size: 12px; color: var(--mute); } label > * { margin-top: 3px; color: var(--ink); font-size: 14px; }
+#list { display: flex; flex-direction: column; gap: 2px; } #list button { border-color: transparent; text-align: left; padding: 5px 8px; } #list small { color: var(--mute); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pair { display: flex; gap: 8px; } .pair > * { flex: 1; min-width: 0; }
+dialog { width: min(820px, 92vw); border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); padding: 16px; } dialog::backdrop { background: #0007; }
+dialog textarea { height: 56vh; font: 13px/1.5 ui-monospace, Consolas, monospace; white-space: pre; } dialog .pair { margin-top: 10px; justify-content: flex-end; } dialog .pair > * { flex: none; } #jsonerr { white-space: pre-wrap; max-height: 20vh; overflow: auto; }
+@media (max-width: 1000px) { body { grid-template: 48px minmax(0, 1fr) minmax(220px, 40vh) / minmax(0, 1fr); } main { grid-row: 2; } #chat { grid-row: 3; border-right: 0; border-top: 1px solid var(--line); } #side { display: none; } header { overflow-x: auto; } }
+</style>
+</head>
+<body>
+<header>
+  <b id="name"></b>
+  <select id="screens" aria-label="Screen"></select>
+  <button id="new">New screen</button>
+  <span class="gap"></span>
+  <button id="undo" title="Switch between the last two versions of this screen">Undo</button>
+  <button id="json">Edit as text</button>
+  <button id="theme"></button>
+  <button id="export" class="main">Export for Ignition</button>
+</header>
+<aside id="chat" aria-label="Ask Claude">
+  <div id="log" aria-live="polite"></div>
+  <form id="ask">
+    <div id="shots"></div>
+    <textarea id="prompt" aria-label="What do you want?" placeholder="Describe a screen, or a change. Paste or drop a P&amp;ID, a sketch or an old HMI screen."></textarea>
+    <div class="row"><button type="button" id="pick">Add picture</button><input type="file" id="file" accept=".png,.jpg,.jpeg,.webp,.gif,.pdf" multiple hidden><span class="gap"></span><button type="button" id="stop" hidden>Stop</button><button class="main" id="send">Send</button></div>
+  </form>
+</aside>
+<main><iframe id="view" title="Preview"></iframe><div id="empty"></div><div id="toast" role="status" hidden></div></main>
+<aside id="side" aria-label="Equipment">
+  <div id="props" hidden>
+    <h2 id="what"></h2>
+    <label>Name<input id="p-label"></label>
+    <label>Symbol<select id="p-kind"></select></label>
+    <label>Pipe to<select id="p-to"></select></label>
+    <div class="pair" style="margin-top:10px"><button id="p-auto" title="Forget positions and lay the whole screen out again">Arrange all</button><button id="p-del">Remove</button></div>
+  </div>
+  <h2>Add to this screen</h2>
+  <input id="find" type="search" placeholder="Search equipment and symbols" aria-label="Search equipment and symbols">
+  <div id="list"></div>
+</aside>
+<dialog id="start"><form method="dialog"><h2>New screen</h2><label>Name<input id="s-title" required maxlength="80"></label><label>Start with<select id="s-area"></select></label><p id="starterr" class="bad" role="alert"></p><div class="pair"><button type="button" id="s-cancel">Cancel</button><button class="main">Create</button></div></form></dialog>
+<dialog id="editor"><label>Screen description<textarea id="text" spellcheck="false"></textarea></label><p id="jsonerr" class="bad"></p><div class="pair"><button id="cancel">Cancel</button><button id="save" class="main">Save</button></div></dialog>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+let state = { screens: [], equipment: [], kinds: {} }, current = "", doc = null, picked = null, shots = [], busy = false;
+
+const api = async (path, body) => {
+  const r = await fetch("/api/" + path, body === undefined ? {} : { method: "POST", headers: { "X-Gwbkit": "1", "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const out = await r.json().catch(() => ({ error: "The studio didn't answer. Is it still running?" }));
+  if (out.error) throw Error(out.error);
+  return out;
+};
+let hide; const toast = text => { $("toast").textContent = text; $("toast").hidden = false; clearTimeout(hide); hide = setTimeout(() => $("toast").hidden = true, 6000); };
+const attempt = f => async (...a) => { try { return await f(...a); } catch (e) { toast(e.message); } };
+const option = (value, text) => Object.assign(document.createElement("option"), { value, textContent: text });
+
+const refresh = attempt(async want => {
+  state = await api("state");
+  document.body.classList.toggle("quiet", state.aiOff);
+  $("name").textContent = state.name; document.title = state.name + " studio";
+  $("theme").textContent = state.theme === "dark" ? "Use light screens" : "Use dark screens";
+  const names = state.screens.map(s => s.name);
+  current = names.includes(want) ? want : names.includes(current) ? current : names[0] ?? "";
+  $("screens").replaceChildren(...state.screens.map(s => option(s.name, s.title)), ...(state.hasTags || names.length ? [option("", "Whole project")] : []));
+  $("screens").value = current;
+  await open();
+});
+
+const open = attempt(async () => {
+  picked = null; doc = null;
+  const s = state.screens.find(x => x.name === current);
+  $("undo").disabled = $("json").disabled = !s;
+  if (s) doc = await api("screen?name=" + encodeURIComponent(current));
+  const nothing = !s && !state.hasTags, broken = s?.error;
+  $("empty").hidden = !(nothing || broken);
+  $("empty").textContent = broken ? "This screen can't be drawn yet. " + s.error : state.aiOff ? "Nothing here yet. Press New screen." : "Nothing here yet. Describe a screen on the left, or press New screen.";
+  const frame = $("view");
+  if (!nothing && !broken) {
+    // A new frame each time keeps the browser's back button working.
+    const next = frame.cloneNode(); next.src = s ? `/preview?screen=${encodeURIComponent(current)}&bare&edit&v=${Date.now()}#/` : `/preview?v=${Date.now()}#/`;
+    const y = frame.contentWindow?.document?.querySelector('[data-view]')?.scrollTop; frame.replaceWith(next);
+    next.onload = () => { const p = next.contentWindow.document.querySelector("#page > *"); if (p && y) p.scrollTop = y; };
+  }
+  side();
+});
+
+const save = attempt(async (spec, replaces = current) => {
+  const r = await api("screen", { spec, replaces });
+  if (!r.name) { const e = r.issues.find(i => i.level === "error"); toast(`${e.message}. ${e.fix ?? ""}`); await open(); return false; }
+  await refresh(r.name); return true;
+});
+const copy = () => structuredClone(doc.spec);
+const freeze = spec => { for (const i of spec.items) { const l = doc.layout.find(x => x.id === i.id); if (l) { i.at = l.at; delete i.cell; } } return spec; };
+
+/* The side panel */
+function side() {
+  const i = doc?.spec.items.find(x => x.id === picked); $("props").hidden = !i;
+  if (i) {
+    const l = doc.layout.find(x => x.id === i.id);
+    $("what").textContent = i.tag ? i.tag.replace(/^\[[^\]]*\]/, "") : i.id;
+    $("p-label").value = i.label ?? ""; $("p-label").placeholder = i.tag ? i.tag.split("/").at(-1) : "";
+    const symbol = l.kind in state.kinds;
+    $("p-kind").replaceChildren(...Object.keys(state.kinds).map(k => option(k, k.replace("_", " ")))); $("p-kind").value = l.kind;
+    $("p-kind").parentElement.hidden = $("p-to").parentElement.hidden = !symbol;
+    $("p-to").replaceChildren(option("", "Choose where it goes"), ...doc.layout.filter(x => x.id !== i.id && x.kind in state.kinds).map(x => { const t = doc.spec.items.find(y => y.id === x.id), on = (doc.spec.pipes ?? []).some(p => p.from.split(".")[0] === i.id && p.to.split(".")[0] === x.id); return option(x.id, (on ? "Remove pipe to " : "") + (t.label || t.tag?.split("/").at(-1) || x.id)); }));
+  }
+  const q = $("find").value.toLowerCase(), rows = [];
+  for (const e of state.equipment) if ((e.path + e.udt).toLowerCase().includes(q)) rows.push([e.name, e.path.replace(/^\[[^\]]*\]/, ""), { kind: e.kind, tag: e.path }]);
+  const cut = rows.length > 60; rows.length = Math.min(rows.length, 60);
+  for (const [k, about] of Object.entries(state.kinds)) if ((k + about).toLowerCase().includes(q)) rows.push([k.replace("_", " "), about, { kind: k, label: k.replace("_", " ") }]);
+  $("list").replaceChildren(...rows.map(([name, info, item]) => { const b = document.createElement("button"), s = document.createElement("small"); b.textContent = name; s.textContent = info; b.append(s); b.onclick = () => add(item); return b; }));
+  if (cut) $("list").append(Object.assign(document.createElement("small"), { textContent: "Search to see more equipment" }));
+}
+const spot = () => {      // the first free place, reading left to right and down
+  const wide = Math.max(900, ...doc.layout.map(l => l.box[0] + l.box[2])), low = Math.max(...doc.layout.map(l => l.box[1] + l.box[3]));
+  for (let y = 40; y < low; y += 40) for (let x = 60; x + 200 < wide; x += 40)
+    if (doc.layout.every(({ kind, box: [a, b, w, h] }) => kind === "panel" || x - 20 > a + w || x + 220 < a || y - 30 > b + h || y + 230 < b)) return [x + 20, y];
+  return [60, low + 40];
+};
+const add = attempt(async item => {
+  if (!doc) { $("new").click(); return; }
+  const spec = copy(); let n = 1; while (spec.items.some(i => i.id === item.kind + n)) n++;
+  const fresh = { id: item.kind + n, ...item };
+  if (spec.items.some(i => i.at)) { freeze(spec); fresh.at = spot(); }
+  spec.items.push(fresh); if (await save(spec)) { picked = fresh.id; side(); tell(); }
+});
+const change = f => attempt(async () => { const id = picked, spec = copy(), i = spec.items.find(x => x.id === id); f(i, spec); await save(spec); if (doc?.spec.items.some(x => x.id === id)) { picked = id; side(); tell(); } });
+$("p-label").onchange = change(i => { const v = $("p-label").value.trim(); if (v) i.label = v; else delete i.label; });
+$("p-kind").onchange = change(i => { i.kind = $("p-kind").value; delete i.size; });
+$("p-to").onchange = change((i, spec) => { const to = $("p-to").value, end = p => p.split(".")[0]; if (!to) return; spec.pipes ??= []; const at = spec.pipes.findIndex(p => end(p.from) === i.id && end(p.to) === to); if (at >= 0) spec.pipes.splice(at, 1); else spec.pipes.push({ from: i.id, to }); });
+$("p-del").onclick = change((i, spec) => { spec.items = spec.items.filter(x => x !== i); spec.pipes = (spec.pipes ?? []).filter(p => ![p.from, p.to].some(e => e.split(".")[0] === i.id)); if (!spec.items.length) throw Error("A screen needs at least one item"); });
+$("p-auto").onclick = change((_, spec) => { for (const i of spec.items) if (i.kind !== "panel") { delete i.at; delete i.cell; } });
+$("find").oninput = side;
+const tell = () => { const f = $("view"); const send = () => f.contentWindow.postMessage({ gwbkit: "select", id: picked }, location.origin); f.contentDocument?.readyState === "complete" ? send() : f.addEventListener("load", send, { once: true }); };
+
+addEventListener("message", attempt(async e => {
+  if (e.origin !== location.origin || !doc || e.source !== $("view").contentWindow) return;
+  const m = e.data ?? {};
+  if (m.gwbkit === "select") { picked = m.id; side(); }
+  if (m.gwbkit === "move") { const spec = freeze(copy()), i = spec.items.find(x => x.id === m.id); if (!i) return; i.at = [Math.max(0, i.at[0] + m.dx), Math.max(0, i.at[1] + m.dy)]; await save(spec); picked = m.id; side(); tell(); }
+}));
+
+/* The conversation */
+const say = (text, kind = "") => { const d = document.createElement("div"); d.className = "msg " + kind; if (kind) d.textContent = text; else text.split(/\*\*(.+?)\*\*/).forEach((t, i) => { const e = document.createElement(i % 2 ? "b" : "span"); e.textContent = t; d.append(e); }); $("log").append(d); $("log").scrollTop = 1e9; return d; };
+function welcome() {
+  const d = say(state.claude ? "Say what you want to see, or show me a picture of it. I find the tags, draw the screen, check it and fix it." : "Claude Code isn't installed on this computer, so asking won't work yet. You can still add equipment from the right, drag it around and connect it.");
+  if (!state.claude) return;
+  const tips = document.createElement("div"); tips.className = "tips";
+  const area = state.equipment.map(e => e.path.replace(/^\[[^\]]*\]/, "").split("/").slice(0, -1).at(-1)).find(Boolean);
+  for (const t of [area ? `Design a process screen for ${area}` : "Design a screen with two tanks, a pump and a filter", "Rebuild the screen in this picture", "Review the open screen and make it easier to read"]) { const b = document.createElement("button"); b.textContent = t; b.onclick = () => { $("prompt").value = t; $("prompt").focus(); }; tips.append(b); }
+  d.append(tips);
+}
+const send = attempt(async () => {
+  const text = $("prompt").value.trim(); if (busy || (!text && !shots.length)) return;
+  busy = true; $("send").disabled = true; $("stop").hidden = false;
+  say(text + shots.map(s => "\n" + s.name).join(""), "me"); const steps = say("", "steps"); const pictures = shots; shots = []; $("shots").replaceChildren(); $("prompt").value = "";
+  const step = t => { steps.querySelector(".now")?.classList.remove("now"); const d = document.createElement("div"); d.className = "now"; d.textContent = t; steps.append(d); $("log").scrollTop = 1e9; };
+  step("Starting"); const before = Object.fromEntries(state.screens.map(s => [s.name, 1]));
+  try {
+    const r = await fetch("/api/chat", { method: "POST", headers: { "X-Gwbkit": "1", "Content-Type": "application/json" }, body: JSON.stringify({ prompt: text, pictures, screen: current, selected: picked }) });
+    if (!r.ok) throw Error((await r.json()).error);
+    const reader = r.body.pipeThrough(new TextDecoderStream()).getReader(); let rest = "", drew = "";
+    for (;;) { const { value, done } = await reader.read(); if (done) break; const lines = (rest + value).split("\n"); rest = lines.pop();
+      for (const l of lines) { const e = JSON.parse(l); if (e.type === "step") { step(e.text); if (e.text.startsWith("Drawing ")) drew = e.text.slice(8); if (e.text.startsWith("Looking at")) await refresh(slug(drew)); } else say(e.text, e.error ? "bad" : ""); } }
+    await refresh(slug(drew)); if (!drew) { const fresh = state.screens.find(s => !before[s.name]); if (fresh) { current = fresh.name; await refresh(fresh.name); } }
+  } finally { busy = false; $("send").disabled = false; $("stop").hidden = true; steps.querySelector(".now")?.classList.remove("now"); }
+});
+const slug = t => t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+$("ask").onsubmit = e => { e.preventDefault(); send(); };
+$("prompt").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } };
+$("stop").onclick = attempt(() => api("stop", {}));
+const take = attempt(async files => { for (const f of files) { if (f.size > 20e6) throw Error(f.name + " is over 20 MB"); const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(",")[1]); r.onerror = no; r.readAsDataURL(f); }); shots.push({ name: f.name || "picture.png", data }); }
+  $("shots").replaceChildren(...shots.map(s => { const b = document.createElement("button"); b.type = "button"; b.textContent = s.name + "  \u00d7"; b.setAttribute("aria-label", "Remove " + s.name); b.onclick = () => { shots = shots.filter(x => x !== s); b.remove(); }; return b; })); });
+$("pick").onclick = () => $("file").click(); $("file").onchange = () => { take([...$("file").files]); $("file").value = ""; };
+$("prompt").onpaste = e => { const f = [...e.clipboardData.files]; if (f.length) { e.preventDefault(); take(f); } };
+for (const t of ["dragover", "dragleave", "drop"]) $("chat").addEventListener(t, e => { e.preventDefault(); $("ask").classList.toggle("drop", t === "dragover"); if (t === "drop") take([...e.dataTransfer.files]); });
+
+/* The top bar */
+$("screens").onchange = () => { current = $("screens").value; open(); };
+$("new").onclick = () => {
+  $("s-title").value = $("starterr").textContent = "";
+  $("s-area").replaceChildren(option("", "An empty screen"), ...state.areas.map(a => option(a.path, `${a.name}: ${a.count > 24 ? "first 24 of " : ""}${a.count} item${a.count > 1 ? "s" : ""}`)));
+  $("start").showModal();
+};
+$("s-area").onchange = () => { const a = state.areas.find(x => x.path === $("s-area").value); if (a && !$("s-title").value.trim()) $("s-title").value = a.name; };
+$("s-cancel").onclick = () => $("start").close();
+$("start").querySelector("form").onsubmit = async e => { e.preventDefault(); try {
+  const r = await api("start", { title: $("s-title").value.trim(), area: $("s-area").value });
+  if (!r.name) { const i = r.issues.find(x => x.level === "error"); throw Error(i.message + ". " + (i.fix ?? "")); }
+  $("start").close(); await refresh(r.name);
+} catch (x) { $("starterr").textContent = x.message; } };
+$("undo").onclick = attempt(async () => { await api("undo", { name: current }); await refresh(current); });
+$("theme").onclick = attempt(async () => { await api("theme", { theme: state.theme === "dark" ? "light" : "dark" }); await refresh(current); });
+$("export").onclick = attempt(async () => { const r = await fetch("/api/export"); if (!r.ok) throw Error((await r.json()).error); const a = document.createElement("a"); a.href = URL.createObjectURL(await r.blob()); a.download = slug(state.name) + ".zip"; a.click(); URL.revokeObjectURL(a.href); const bad = state.screens.filter(s => s.error); toast(bad.length ? "Left out, because they have errors: " + bad.map(s => s.title).join(", ") : "Downloaded. Import it on a test gateway, on the Projects page."); });
+$("json").onclick = () => { $("text").value = JSON.stringify(doc.spec, null, 2); $("jsonerr").textContent = ""; $("editor").showModal(); };
+$("cancel").onclick = () => $("editor").close();
+$("save").onclick = attempt(async () => { let spec; try { spec = JSON.parse($("text").value); } catch (e) { $("jsonerr").textContent = "Not valid JSON: " + e.message; return; }
+  const r = await api("screen", { spec, replaces: current }); if (!r.name) { $("jsonerr").textContent = r.issues.filter(i => i.level === "error").map(i => `${i.where}: ${i.message}. ${i.fix ?? ""}`).join("\n"); return; } $("editor").close(); await refresh(r.name); });
+refresh().then(welcome);
+</script>
+</body>
+</html>

@@ -1,0 +1,198 @@
+{
+  "title": "Pasteurizing",
+  "items": [
+    {
+      "id": "in",
+      "kind": "arrow",
+      "label": "From blending",
+      "cell": [
+        0,
+        1
+      ],
+      "goto": "Blending"
+    },
+    {
+      "id": "bt",
+      "kind": "tank",
+      "tag": "[default]Juice Plant/Pasteurizing/Balance Tank",
+      "values": [
+        "Level",
+        "Temperature"
+      ],
+      "cell": [
+        1,
+        1
+      ]
+    },
+    {
+      "id": "fp",
+      "kind": "pump",
+      "tag": "[default]Juice Plant/Pasteurizing/Pasteurizer 1/Feed Pump",
+      "values": [
+        "Speed"
+      ],
+      "cell": [
+        2,
+        1
+      ]
+    },
+    {
+      "id": "past",
+      "kind": "exchanger",
+      "tag": "[default]Juice Plant/Pasteurizing/Pasteurizer 1",
+      "state": false,
+      "values": [
+        "Hold Temperature",
+        "Flow",
+        "Hold Pressure"
+      ],
+      "cell": [
+        3,
+        1
+      ]
+    },
+    {
+      "id": "div",
+      "kind": "valve",
+      "label": "Divert valve",
+      "state": "[default]Juice Plant/Pasteurizing/Pasteurizer 1/Divert",
+      "values": [
+        "[default]Juice Plant/Pasteurizing/Pasteurizer 1/Divert"
+      ],
+      "cell": [
+        4,
+        1
+      ]
+    },
+    {
+      "id": "out",
+      "kind": "arrow",
+      "label": "To filling",
+      "cell": [
+        5,
+        1
+      ]
+    },
+    {
+      "id": "steam",
+      "kind": "arrow",
+      "label": "Steam",
+      "cell": [
+        1,
+        0
+      ]
+    },
+    {
+      "id": "sv",
+      "kind": "valve",
+      "label": "Steam valve",
+      "state": "[default]Juice Plant/Pasteurizing/Pasteurizer 1/Steam Valve Open",
+      "cell": [
+        2,
+        0
+      ]
+    },
+    {
+      "id": "ch",
+      "kind": "chiller",
+      "tag": "[default]Juice Plant/Utilities/Chiller 1",
+      "values": [
+        "Supply Temperature"
+      ],
+      "cell": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": "gp",
+      "kind": "pump",
+      "tag": "[default]Juice Plant/Utilities/Glycol Pump 1",
+      "values": [],
+      "cell": [
+        2,
+        2
+      ]
+    },
+    {
+      "id": "trt",
+      "kind": "text",
+      "label": "Pasteurizer 1 hold temperature",
+      "at": [
+        30,
+        700
+      ],
+      "size": [
+        500,
+        30
+      ]
+    },
+    {
+      "id": "tr",
+      "kind": "trend",
+      "tags": [
+        "[default]Juice Plant/Pasteurizing/Pasteurizer 1/Hold Temperature"
+      ],
+      "at": [
+        30,
+        735
+      ],
+      "size": [
+        1330,
+        260
+      ]
+    }
+  ],
+  "pipes": [
+    {
+      "from": "in",
+      "to": "bt",
+      "flow": "[default]Juice Plant/Pasteurizing/Balance Tank/Valves/Inlet Open"
+    },
+    {
+      "from": "bt",
+      "to": "fp"
+    },
+    {
+      "from": "fp",
+      "to": "past.left"
+    },
+    {
+      "from": "past.right",
+      "to": "div",
+      "flow": "fp"
+    },
+    {
+      "from": "div",
+      "to": "out",
+      "flow": false
+    },
+    {
+      "from": "div",
+      "to": "bt",
+      "flow": "[default]Juice Plant/Pasteurizing/Pasteurizer 1/Divert",
+      "label": "Divert return"
+    },
+    {
+      "from": "steam",
+      "to": "sv",
+      "style": "minor"
+    },
+    {
+      "from": "sv.right",
+      "to": "past.top",
+      "style": "minor"
+    },
+    {
+      "from": "ch",
+      "to": "gp",
+      "style": "minor",
+      "label": "Glycol"
+    },
+    {
+      "from": "gp",
+      "to": "past.bottom",
+      "style": "minor"
+    }
+  ]
+}
